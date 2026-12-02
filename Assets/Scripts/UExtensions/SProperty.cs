@@ -5,8 +5,10 @@ using UnityEngine;
 
 namespace UExtensions
 {
+    using Migration;
+
     [Serializable]
-    public class SProperty : ISerializationCallbackReceiver
+    public class SProperty : ISerializationCallbackReceiver, ITypeMemberRenamedMigrateTarget<SProperty>
     {
         public const string STYPE_FIELD = nameof(_type);
         public const string MEMBER_NAME_FIELD = nameof(_propName);
@@ -16,6 +18,19 @@ namespace UExtensions
         [SerializeField] string _propName;
         public PropertyInfo Property { get; private set; }
         public Type Type => _type.Type;
+
+        #region ITypeMemberRenamedMigrateTarget
+
+        string ITypeMemberRenamedMigrateTarget<SProperty>.MemberName
+        {
+            get => _propName;
+            set => _propName = value;
+        }
+        public bool MemberInfoValid(MemberInfo memberInfo) =>
+            memberInfo.MemberType == MemberTypes.Property &&
+            memberInfo.Name != _propName;
+
+        #endregion
 
         // 私有建構式 (Unity 預設值使用)
         SProperty()
@@ -53,10 +68,13 @@ namespace UExtensions
                 return;
             }
 
+#if UNITY_EDITOR
+            this.TryUpdateMigration();
+#endif
+
             if (!TryGetProperty(Type, _propName, out var prop))
             {
-                Debug.LogError($"SMemberVariable: {_propName} is not a valid field on {Type.Name}");
-                return;
+                throw new SerializeTargetMissingException($"SMemberVariable: {_propName} is not a valid property on {Type.Name}");
             }
 
             Property = prop;

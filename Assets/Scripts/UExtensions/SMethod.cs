@@ -6,8 +6,10 @@ using UnityEngine;
 
 namespace UExtensions
 {
+    using Migration;
+
     [Serializable]
-    public class SMethod : ISerializationCallbackReceiver
+    public class SMethod : ISerializationCallbackReceiver, ITypeMemberRenamedMigrateTarget<SMethod>
     {
         public const string STYPE_FIELD = nameof(_type);
         public const string METHOD_NAME_FIELD = nameof(_methodName);
@@ -22,6 +24,19 @@ namespace UExtensions
             Method.GetParameters()?.Select(p => p.ParameterType) ?? Enumerable.Empty<Type>();
         public Type ReturnType =>
             Method.ReturnType;
+
+        #region ITypeMemberRenamedMigrateTarget
+
+        string ITypeMemberRenamedMigrateTarget<SMethod>.MemberName
+        {
+            get => _methodName;
+            set => _methodName = value;
+        }
+        public bool MemberInfoValid(MemberInfo memberInfo) =>
+            memberInfo.MemberType == MemberTypes.Method &&
+            memberInfo.Name != _methodName;
+
+        #endregion
 
         // 私有建構式 (Unity 預設值使用)
         SMethod()
@@ -60,10 +75,13 @@ namespace UExtensions
                 return;
             }
 
+#if UNITY_EDITOR
+            this.TryUpdateMigration();
+#endif
+
             if (!TryGetMethod(Type, _methodName, out var method))
             {
-                Debug.LogError($"SMemberMethod: {_methodName} is not found on type {Type.FullName}");
-                return;
+                throw new SerializeTargetMissingException($"SMemberVariable: {_methodName} is not a valid method on {Type.Name}");
             }
 
             Method = method;
