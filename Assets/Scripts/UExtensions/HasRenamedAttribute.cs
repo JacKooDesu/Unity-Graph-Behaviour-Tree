@@ -2,7 +2,10 @@ using System;
 
 namespace UExtensions
 {
-    [AttributeUsage(AttributeTargets.All ^ AttributeTargets.Assembly, AllowMultiple = true)]
+    [AttributeUsage(
+        AttributeTargets.Method |
+        AttributeTargets.Property |
+        AttributeTargets.Field, AllowMultiple = true)]
     public class HasRenamedAttribute : Attribute
     {
         public string From;
