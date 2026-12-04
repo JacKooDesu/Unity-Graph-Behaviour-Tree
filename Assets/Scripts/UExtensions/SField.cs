@@ -5,8 +5,10 @@ using UnityEngine;
 
 namespace UExtensions
 {
+    using Migration;
+
     [Serializable]
-    public class SField : ISerializationCallbackReceiver
+    public class SField : ISerializationCallbackReceiver, ITypeMemberRenamedMigrateTarget<SField>
     {
         public const string STYPE_FIELD = nameof(_type);
         public const string MEMBER_NAME_FIELD = nameof(_fieldName);
@@ -16,6 +18,19 @@ namespace UExtensions
         [SerializeField] string _fieldName;
         public FieldInfo Field { get; private set; }
         public Type Type => _type.Type;
+
+        #region ITypeMemberRenamedMigrateTarget
+
+        string ITypeMemberRenamedMigrateTarget<SField>.MemberName
+        {
+            get => _fieldName;
+            set => _fieldName = value;
+        }
+        public bool MemberInfoValid(MemberInfo memberInfo) =>
+            memberInfo.MemberType == MemberTypes.Field &&
+            memberInfo.Name != _fieldName;
+
+        #endregion
 
         // 私有建構式 (Unity 預設值使用)
         SField()
@@ -54,10 +69,13 @@ namespace UExtensions
                 return;
             }
 
+#if UNITY_EDITOR
+            this.TryUpdateMigration();
+#endif
+
             if (!TryGetField(Type, _fieldName, out var field))
             {
-                Debug.LogError($"SMemberVariable: {_fieldName} is not a valid field on {Type.Name}");
-                return;
+                throw new SerializeTargetMissingException($"SMemberVariable: {_fieldName} is not a valid field on {Type.Name}");
             }
 
             Field = field;
